@@ -1,0 +1,11 @@
+# private or generated: never publish
+data/
+out/
+testmedia/
+logs-*.txt
+public-url.txt
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.impeccable/

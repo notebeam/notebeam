@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Notebeam feedback</title><link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="fonts.css">
+<style>
+body{margin:0;background:#0d0b1e;color:#f4f1ff;font-family:var(--body,system-ui),sans-serif;padding:28px 18px;max-width:720px;margin:auto}
+h1{font-family:var(--display,system-ui);font-size:26px;margin:0 0 4px} .sum{color:#a9a3c9;margin:0 0 22px}
+.row{display:grid;grid-template-columns:40px 1fr;gap:4px 12px;padding:14px 0;border-top:1px solid rgba(255,255,255,.1)}
+.f{font-size:28px;grid-row:span 2} .t{font-size:16px} .m{color:#a9a3c9;font-size:13px}
+</style></head><body>
+<h1>What people said</h1><p class="sum" id="sum">Loading…</p><div id="list"></div>
+<script>
+const face={love:"😍",ok:"🙂",meh:"😕"};
+fetch("api/feedback?key="+encodeURIComponent(new URLSearchParams(location.search).get("key")||"")).then(r=>{if(!r.ok)throw 0;return r.json()}).then(rows=>{
+  const c={love:0,ok:0,meh:0}; rows.forEach(r=>c[r.face]++);
+  document.getElementById("sum").textContent=rows.length?`${rows.length} replies · 😍 ${c.love} · 🙂 ${c.ok} · 😕 ${c.meh}`:"No feedback yet.";
+  for(const r of rows){const d=document.createElement("div");d.className="row";
+    const f=document.createElement("div");f.className="f";f.textContent=face[r.face]||"?";
+    const t=document.createElement("div");t.className="t";t.textContent=r.text||"(no words)";
+    const m=document.createElement("div");m.className="m";m.textContent=[r.t,r.song,r.level,r.device].filter(Boolean).join(" · ");
+    d.append(f,t,m);document.getElementById("list").append(d);}
+}).catch(()=>{document.getElementById("sum").textContent="This page needs the private link.";});
+</script></body></html>

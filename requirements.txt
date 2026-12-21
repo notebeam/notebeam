@@ -1,0 +1,20 @@
+# Python 3.12. Also needs ffmpeg, and Deno for yt-dlp's YouTube support (brew install ffmpeg deno).
+fastapi
+uvicorn
+python-multipart
+yt-dlp[default]
+torch
+torchaudio
+demucs          # splits the voice from the band
+transkun        # piano videos: audio -> notes
+torchcrepe      # fallback pitch tracker for singing
+onnxruntime     # runs Spotify's Basic Pitch note model
+librosa
+pretty_midi
+mir_eval
+resampy
+soundfile
+soxr
+setuptools<81
+# Basic Pitch pins old TensorFlow versions it doesn't need here, so install it on its own:
+#   pip install --no-deps basic-pitch
