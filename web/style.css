@@ -200,12 +200,20 @@ h1 { font-family: var(--display); font-weight: 800; letter-spacing: -0.035em; li
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
+#printArea { position: absolute; left: -12000px; top: 0; width: 794px; visibility: hidden; pointer-events: none; }
+html:not(.printing) #printArea { display: none; }
 @media print {
-  body { background: #fff; }
-  body > *:not(#play), #play > *:not(.stage), .stage > .view:not(#viewSheet), .sheet-tools,   #play, .stage, #viewSheet { position: static; height: auto; overflow: visible; border: 0; background: #fff; padding: 0; display: block !important; }
-  #viewSheet[hidden] { display: block !important; }
-  .sheet { padding: 0; }
+  @page { size: A4 portrait; margin: 0; }
+  html, body { background: #fff !important; color: #111; }
+  body > *:not(#printArea) { display: none !important; }
+  #printArea { display: block !important; position: static; width: auto; visibility: visible; }
+  #printArea:empty::before { content: "To save the sheet music, use Download → Sheet music PDF in Notebeam."; display: block; padding: 40px; font: 16px "DM Sans", sans-serif; }
+  .print-pages > div { break-after: page; page-break-after: always; break-inside: avoid; height: 297mm; overflow: hidden; }
+  .print-pages > div:last-child { break-after: auto; page-break-after: auto; }
+  .print-pages svg { display: block; width: 210mm !important; height: 297mm !important; }
+  .print-pages img { display: none !important; }
 }
+
 
 /* icons + browser surfaces */
 .i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -4px; }
@@ -481,3 +489,12 @@ html, body { overflow-x: hidden; }
   #waitBtn { min-width: 40px; padding: 0 8px; }
   .sel select { font-size: 14px; }
 }
+
+/* sheet music + letter notes use the whole page; the page scrolls, the play bar stays put */
+#play.docview { height: auto; min-height: calc(100dvh - 72px); padding-bottom: 96px; }
+#play.docview .stage { flex: none; height: auto; min-height: 0; overflow: visible; }
+#play.docview #viewSheet, #play.docview #viewLetters { overflow: visible; position: static; height: auto; }
+#play.docview .sheet { min-height: 60vh; }
+#play.docview .sheet-tools { top: 0; border-radius: 18px 18px 0 0; }
+#play.docview .transport { position: fixed; left: clamp(10px, 2vw, 24px); right: clamp(10px, 2vw, 24px); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 30; box-shadow: 0 -8px 30px rgba(0,0,0,.5); }
+@media (max-width: 760px) { #play.docview { padding-bottom: 128px; } #play.docview .transport { left: 6px; right: 6px; bottom: max(6px, env(safe-area-inset-bottom)); } }

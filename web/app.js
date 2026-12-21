@@ -333,8 +333,6 @@ function rebuild() {
   $$("#handSeg button").forEach((b) => b.setAttribute("aria-pressed", String(S.hands[b.dataset.hand])));
   $("#handRow").hidden = S.level === "easy";
   $("#tVal").textContent = S.shift > 0 ? `+${S.shift}` : String(S.shift);
-  $("#dlMidi").href = `api/jobs/${S.jobId}/midi?level=${S.level}&shift=${S.shift}`;
-  $("#dlXml").href = `api/jobs/${S.jobId}/sheet?level=${S.level}&shift=${S.shift}&letters=0&download=1`;
   S.sheetDirty = true; S.lettersDirty = true;
   resetWait();
   if (S.view === "sheet") renderSheet();
@@ -362,6 +360,7 @@ function setView(v) {
   S.view = v;
   $$(".views button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.view === v)));
   $("#viewFall").hidden = v !== "fall"; $("#viewSheet").hidden = v !== "sheet"; $("#viewLetters").hidden = v !== "letters";
+  $("#play").classList.toggle("docview", v !== "fall"); // sheet + letters: the notes use the whole page
   // the video lives in the play-along view; keep it playing (sound) in other views
   if (v === "sheet") renderSheet();
   if (v === "letters") renderLetters();
@@ -383,7 +382,36 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePops(
 function setMenu() { closePops(); }
 
 // ------------------------------------------------------------------ downloads
-$("#dlPrint").onclick = async () => { setMenu(false); setView("sheet"); await renderSheet(); setTimeout(() => print(), 300); };
+// Sheet music PDF: a clean, separate print layout (A4 pages, only the music), never the app screen
+async function printSheet() {
+  const btn = $("#dlPrint"); btn.disabled = true;
+  const area = $("#printArea"); area.innerHTML = "";
+  const letters = $("#letterNames").checked ? 1 : 0;
+  try {
+    const xml = await (await fetch(`api/jobs/${S.jobId}/sheet?level=${S.level}&shift=${S.shift}&letters=${letters}`)).text();
+    const box = document.createElement("div"); box.className = "print-pages"; area.appendChild(box);
+    document.documentElement.classList.add("printing");
+    const o = new opensheetmusicdisplay.OpenSheetMusicDisplay(box, {
+      autoResize: false, backend: "svg", drawTitle: true, drawComposer: false, drawCredits: false, drawPartNames: false,
+      pageFormat: "A4_P", pageBackgroundColor: "#FFFFFF", defaultFontFamily: "DM Sans",
+      coloringMode: 2, coloringEnabled: true,
+      coloringSetCustom: ["#e0383e", "#ee7d16", "#c9a200", "#1fa653", "#139c97", "#3463e0", "#8a4fe0", "#111111"],
+      colorStemsLikeNoteheads: false,
+    });
+    o.EngravingRules.RenderLyrics = true;
+    o.EngravingRules.LyricsXPaddingFactorForLongLyrics = 1.6;
+    o.EngravingRules.LyricsHeight = 2.4;
+    await o.load(xml);
+    o.render();
+    const old = document.title; document.title = `${S.result.title} - piano sheet music`; // the PDF's file name
+    // clean up only after the print dialog closes (on iPhone print() returns straight away)
+    window.addEventListener("afterprint", () => { document.title = old; document.documentElement.classList.remove("printing"); area.innerHTML = ""; }, { once: true });
+    await new Promise((r) => setTimeout(r, 250));
+    print();
+  } catch (e) { console.error(e); toast("Couldn't make the PDF. Try again."); area.innerHTML = ""; document.documentElement.classList.remove("printing"); }
+  finally { btn.disabled = false; }
+}
+$("#dlPrint").onclick = () => { setMenu(false); printSheet(); };
 $("#dlShare").onclick = async () => {
   setMenu(false);
   const u = new URL(location.hostname.endsWith("trycloudflare.com") ? "https://notebeam.github.io/" : location.href); u.search = `?s=${S.jobId}`;

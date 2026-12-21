@@ -31,7 +31,7 @@ Kids and teens (10–20) learning piano want to play the songs they actually lis
 | Full | A pianist-style arrangement (broken chords, harmony under the tune) | Comfortable players |
 
 - **Play-along**: falling notes onto a keyboard. Tap the on-screen keys or plug in a MIDI keyboard; it scores you and gives stars. *Wait for me* pauses until you hit the right key.
-- **Sheet music and letter notes**: printable, or download as MusicXML or MIDI.
+- **Sheet music and letter notes**: the whole song on one scrolling page; sheet music downloads as a clean A4 PDF.
 - **Piano version**: hear the song played on a grand piano (by default), or switch to the original audio.
 - Speed control, section loop, transpose, one-tap feedback. No account needed.
 

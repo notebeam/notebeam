@@ -172,9 +172,7 @@
     <div class="pop dl">
       <button class="ghost small popbtn" id="dlBtn" aria-label="Download" aria-haspopup="true" aria-expanded="false" data-pop="dlMenu"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span class="dl-label">Download</span></button>
       <div class="menu" id="dlMenu" hidden>
-        <a id="dlMidi" href="#">MIDI file <small>for GarageBand, MuseScore, keyboards</small></a>
-        <a id="dlXml" href="#">MusicXML <small>to edit in MuseScore</small></a>
-        <button id="dlPrint">Print or save PDF <small>sheet music</small></button>
+        <button id="dlPrint">Sheet music PDF <small>the whole song, ready to print</small></button>
         <button id="dlShare">Copy share link <small>friends get the same notes</small></button>
       </div>
     </div>
@@ -266,5 +264,6 @@
 <script src="vendor/Tone.js"></script>
 <script src="vendor/osmd.min.js"></script>
 <script src="app.js" type="module"></script>
+<div id="printArea" aria-hidden="true"></div>
 </body>
 </html>
