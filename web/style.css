@@ -437,3 +437,22 @@ html, body { overflow-x: hidden; }
 .donefb span { margin-right: 6px; }
 .donefb button { background: none; border: 0; font-size: 22px; line-height: 1; padding: 6px; border-radius: 10px; transition: transform .12s; }
 .donefb button:hover { transform: scale(1.18); }
+
+/* header: every control the same height; the name box never pushes off screen */
+.namechip, .fbchip { display: inline-flex; align-items: center; justify-content: center; height: 40px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+.nameform input, .nameform .cta.sm { height: 40px; box-sizing: border-box; }
+.logo-mark { width: 34px; height: 34px; }
+@media (max-width: 560px) {
+  .top-r:has(#nameForm:not([hidden])) #fbBtn { display: none; }
+  .top:has(#nameForm:not([hidden])) .logo-word { display: none; }
+  .nameform input { width: min(150px, 42vw); }
+  .fbchip { width: 40px; padding: 0; }
+}
+/* phone transport: play button + time + slider on one row, tools on the next */
+@media (max-width: 760px) {
+  .transport .scrub { order: 0; flex: 1 1 0; flex-basis: 0; min-width: 0; }
+  .transport .time { display: inline; min-width: 0; font-size: 12px; }
+  .transport .tgroup { order: 5; flex: 1 1 100%; }
+  .transport { padding: 8px 10px 10px; }
+}
+.startcard { background: #110e26; }

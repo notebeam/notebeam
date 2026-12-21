@@ -174,7 +174,9 @@ addEventListener("popstate", () => {
   if (!id) goHome(true); else if (id !== S.jobId || $("#play").hidden) { show("working"); $("#steps").innerHTML = ""; poll(id); }
 });
 $("#logo").addEventListener("click", (e) => { e.preventDefault(); goHome(); });
+const HOME_TITLE = document.title;
 function goHome(fromHistory) {
+  document.title = HOME_TITLE;
   const v = $("#media"); v.pause();
   if (!fromHistory) setURL(null); show("home"); renderRecent(); $("#url").value = ""; $("#file").value = ""; $("#file2").value = "";
 }
@@ -279,6 +281,7 @@ function openResult(st) {
   const R = st.result; S.jobId = st.id; S.result = R; BEATS = R.beats;
   show("play");
   $("#songTitle").textContent = R.title; $("#songTitle").title = R.title;
+  document.title = `${R.title} · Notebeam`;
   $("#bpmChip").innerHTML = `<b>${Math.round(R.bpm)}</b> bpm · ${R.beatsPerBar}/4`;
   songColour(st.id);
   S.level = "easy"; S.keyAuto = true; S.hands = { L: true, R: true }; S.loop = null; S.loopArm = null;
@@ -609,7 +612,7 @@ function tick() {
   const showStart = video.paused && !S.waitHeld && first && t < first.s - 0.3 && S.view === "fall";
   if ($("#startCard").hidden === !!showStart) {
     $("#startCard").hidden = !showStart;
-    if (showStart) $("#startSub").textContent = first.s > 2 ? `Notes start at ${fmt(first.s)}` : "or the space bar";
+    if (showStart) $("#startSub").textContent = first.s > 2 ? `Notes start at ${fmt(first.s)}` : (matchMedia("(pointer: fine)").matches ? "or the space bar" : "then tap the keys along");
   }
   // transport ui
   const d = dur(); const x = (t / d) * 100;
