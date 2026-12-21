@@ -77,8 +77,8 @@ Kids and teens (10–20) learning piano want to play the songs they actually lis
 
 ## How it was built
 
-- **Product (problem, audience, decisions, testing, feedback loop):** Sou.
-- **Code:** written by [Claude Code](https://claude.com/claude-code), Anthropic's AI coding agent, working under Sou's direction. I'm sharing this openly: the interesting part of this project is the product judgment and the measurement, not hand-written code.
+- **Product (problem, audience, decisions, testing, feedback loop):** S.
+- **Code:** written by [Claude Code](https://claude.com/claude-code), Anthropic's AI coding agent, working under S's direction. I'm sharing this openly: the interesting part of this project is the product judgment and the measurement, not hand-written code.
 
 **How it works:** yt-dlp fetches the video → Demucs splits the voice from the band → Basic Pitch finds the sung notes → librosa finds the beat, key and chords → Python writes the three levels and the arrangement → a FastAPI server sends JSON to a plain-JavaScript front end (canvas play-along, OpenSheetMusicDisplay for sheet music, Tone.js plus the Salamander Grand Piano samples for sound). Piano videos skip the singing step and use Transkun piano transcription.
 

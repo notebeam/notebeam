@@ -1021,7 +1021,6 @@ fbDlg.querySelectorAll(".faces button").forEach((b) => (b.onclick = () => pickFa
 $("#fbClose").onclick = () => fbDlg.close();
 fbDlg.addEventListener("click", (e) => { if (e.target === fbDlg) fbDlg.close(); });
 $("#fbBtn").onclick = () => openFeedback(S.jobId && !$("#play").hidden ? "song" : "home");
-$("#footFb").onclick = () => openFeedback("home");
 $("#doneFb").querySelectorAll("button").forEach((b) => (b.onclick = () => openFeedback("stars", b.dataset.face)));
 $("#fbForm").addEventListener("submit", async (e) => {
   e.preventDefault(); if (!fbFace) return;
