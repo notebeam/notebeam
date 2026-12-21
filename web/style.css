@@ -498,3 +498,4 @@ html, body { overflow-x: hidden; }
 #play.docview .sheet-tools { top: 0; border-radius: 18px 18px 0 0; }
 #play.docview .transport { position: fixed; left: clamp(10px, 2vw, 24px); right: clamp(10px, 2vw, 24px); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 30; box-shadow: 0 -8px 30px rgba(0,0,0,.5); }
 @media (max-width: 760px) { #play.docview { padding-bottom: 128px; } #play.docview .transport { left: 6px; right: 6px; bottom: max(6px, env(safe-area-inset-bottom)); } }
+@media (max-width: 760px) { .pop.dl .menu { right: auto; left: 0; min-width: 220px; max-width: calc(100vw - 130px); } }

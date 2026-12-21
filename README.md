@@ -22,13 +22,7 @@ Kids and teens (10–20) learning piano want to play the songs they actually lis
 
 1. Paste a YouTube, TikTok or Instagram link, or drop a video file.
 2. In under a minute it finds the tune, the chords and the beat.
-3. You get three levels and three ways to read them:
-
-| Level | What's in it | Who it's for |
-|---|---|---|
-| Easy | The tune only, right hand, moved to the white keys | First-month players |
-| Medium | Tune plus a simple left-hand bass | Can read two hands slowly |
-| Full | A pianist-style arrangement (broken chords, harmony under the tune) | Comfortable players |
+3. You get the full song (both hands) in three ways to read it:
 
 - **Play-along**: falling notes onto a keyboard. Tap the on-screen keys or plug in a MIDI keyboard; it scores you and gives stars. *Wait for me* pauses until you hit the right key.
 - **Sheet music and letter notes**: the whole song on one scrolling page; sheet music downloads as a clean A4 PDF.
@@ -40,7 +34,8 @@ Kids and teens (10–20) learning piano want to play the songs they actually lis
 | Decision | Why | Cost I accepted |
 |---|---|---|
 | Play-along first, sheet music second | Most 10–20 beginners can't read notation yet; falling notes are what they already know from tutorials and games | Sheet music still has to be right, so it gets the same notes |
-| Easy level moves the song to the white keys | Black keys are what make a song feel impossible in week one | The Easy key differs from the recording; the app says so and *Key & hands* puts it back |
+| One version of the notes (the full song), not Easy / Medium / Full | In the kid test the three levels confused them more than they helped | Beginners get no simpler version; *Key & hands* (one hand, white keys) and *Speed* are the way in |
+| Plain sheet music by default; letter names are a switch | Kids who read music found letters under the notes cluttered; the ones who need letters turn them on once and it remembers | One extra tap for letter readers |
 | Piano version plays by default, not the original | First review: the original band doesn't show you *what your hands should play*; the piano version does | A synthesized piano is judged harshly. I invested in making it sound played (pedal, phrasing, room) |
 | No accounts; songs and stars live on the device | Kids' privacy, zero sign-up friction | No cross-device history |
 | Feedback is one tap (three faces) plus an optional line; emails and phone numbers are stripped automatically | It's the only feedback a 12-year-old will give | Thin signal per reply |

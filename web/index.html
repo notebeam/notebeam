@@ -137,11 +137,7 @@
   </section>
 
   <section class="tools">
-    <div class="seg" id="levelSeg" role="radiogroup" aria-label="Difficulty">
-      <button data-level="easy" title="Just the tune, right hand">Easy</button>
-      <button data-level="medium" title="Tune plus simple chords">Medium</button>
-      <button data-level="full" title="Everything">Full</button>
-    </div>
+    <div class="seg" id="levelSeg" role="radiogroup" aria-label="Difficulty" hidden><button data-level="full">Full</button></div>
     <div class="pop">
       <button class="ghost small popbtn" aria-haspopup="true" aria-expanded="false" data-pop="optMenu"><svg class="i hide-sm" aria-hidden="true"><use href="#i-keys"/></svg>Key &amp; hands<svg class="i chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
       <div class="menu opts" id="optMenu" hidden>
@@ -204,7 +200,7 @@
     </div>
     <div class="view" id="viewSheet" hidden>
       <div class="sheet-tools">
-        <label class="switch"><input type="checkbox" id="letterNames" checked><span>Letter names under notes</span></label>
+        <label class="switch"><input type="checkbox" id="letterNames" autocomplete="off"><span>Letter names under notes</span></label>
         <span class="hint" id="sheetHint"></span>
       </div>
       <div id="sheet" class="sheet"></div>

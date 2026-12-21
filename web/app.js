@@ -11,7 +11,7 @@ const isBlack = (p) => [1, 3, 6, 8, 10].includes(((p % 12) + 12) % 12);
 const fmt = (t) => { t = Math.max(0, t || 0); const m = Math.floor(t / 60); const s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, "0")}`; };
 
 const S = {
-  jobId: null, result: null, level: "easy", shift: 0, keyMode: "orig", hands: { L: true, R: true }, view: "fall",
+  jobId: null, result: null, level: "full", shift: 0, keyMode: "orig", hands: { L: true, R: true }, view: "fall",
   notes: [], flats: false, rate: 1, loop: null, loopArm: null, piano: true, sound: "piano", wait: false,
   waitIdx: 0, waitGot: new Set(), score: 0, pressed: new Map(), sheetDirty: true, lettersDirty: true,
 };
@@ -284,7 +284,7 @@ function openResult(st) {
   document.title = `${R.title} · Notebeam`;
   $("#bpmChip").innerHTML = `<b>${Math.round(R.bpm)}</b> bpm · ${R.beatsPerBar}/4`;
   songColour(st.id);
-  S.level = "easy"; S.keyAuto = true; S.hands = { L: true, R: true }; S.loop = null; S.loopArm = null;
+  S.level = "full"; S.keyAuto = true; // one version of the notes: the full song (kids found Easy/Medium/Full confusing) S.hands = { L: true, R: true }; S.loop = null; S.loopArm = null;
   applyAutoKey();
   $("#keyRow").hidden = R.key.easyShift === 0;
   video.src = `api/jobs/${st.id}/media`;
@@ -824,7 +824,9 @@ async function renderSheet() {
   try { await sheetBusy; } catch (e) { $("#sheetHint").textContent = "Couldn't draw the sheet music for this one."; console.error(e); }
   sheetBusy = null;
 }
-$("#letterNames").onchange = () => renderSheet();
+// plain sheet music by default; a kid who turns letter names on keeps them on
+$("#letterNames").checked = localStorage.getItem("nb_letters") === "1";
+$("#letterNames").onchange = () => { localStorage.setItem("nb_letters", $("#letterNames").checked ? "1" : "0"); renderSheet(); };
 let lastSheetWN = -1;
 function syncSheet(t) {
   if (!osmd || sheetBusy) return;
