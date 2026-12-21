@@ -401,14 +401,38 @@ async function buildPiano(dest, onload) {
   const room = new Tone.Reverb({ decay: 2.6, preDelay: 0.012, wet: 0.24 });
   const glue = new Tone.Compressor({ threshold: -18, ratio: 2.5, attack: 0.02, release: 0.25 });
   const lim = new Tone.Limiter(-1);
-  s.connect(eq); eq.connect(room); room.connect(glue); glue.connect(lim);
+  const boost = new Tone.Gain(Tone.dbToGain(15)); // bring it up to normal music loudness (phone speakers!)
+  s.connect(eq); eq.connect(room); room.connect(glue); glue.connect(boost); boost.connect(lim);
   if (dest) lim.connect(dest); else lim.toDestination();
   await room.ready;
   s.volume.value = -2;
   return s;
 }
+// Phones only allow sound that is switched on inside a tap, and iPhones on silent mute
+// web audio unless the page says it is playing music. unlockAudio() runs at the start of
+// every tap/click, before anything else, so the piano is never left switched off.
+let silentEl = null;
+function unlockAudio() {
+  try { if (navigator.audioSession && navigator.audioSession.type !== "playback") navigator.audioSession.type = "playback"; } catch {}
+  try { const c = Tone.getContext(); if (c.state !== "running") { c.resume(); Tone.start(); } } catch {}
+  // older iPhones: a (silent) media element playing puts the page in "music" mode, so the
+  // silent switch doesn't mute the piano
+  if (!silentEl) {
+    const n = 4410, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, str) => [...str].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+    w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true);
+    v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+    silentEl = new Audio(URL.createObjectURL(new Blob([buf], { type: "audio/wav" })));
+    silentEl.loop = true; silentEl.setAttribute("playsinline", ""); silentEl.preload = "auto";
+  }
+  if (silentEl.paused) silentEl.play().catch(() => {});
+}
+["pointerdown", "touchend", "click", "keydown"].forEach((ev) => document.addEventListener(ev, unlockAudio, { capture: true, passive: true }));
+document.addEventListener("visibilitychange", () => { if (document.hidden && silentEl) silentEl.pause(); });
+
 async function ensurePiano() {
-  if (sampler) return;
+  if (sampler) { if (Tone.getContext().state !== "running") await Tone.start(); return; }
   await Tone.start();
   sampler = await buildPiano(null, () => (samplerReady = true));
 }
@@ -471,8 +495,15 @@ $("#vidSize").onclick = () => { $("#viewFall").classList.toggle("big"); resizeFa
 
 // ------------------------------------------------------------------ transport
 const playBtn = $("#playBtn");
+// very short phones: if the keyboard ends under the fixed controls, scroll it into view
+function keepKeysVisible() {
+  const t = document.querySelector(".transport"); if (!t || getComputedStyle(t).position !== "fixed" || $("#viewFall").hidden) return;
+  const gap = fall.getBoundingClientRect().bottom - t.getBoundingClientRect().top + 8;
+  if (gap > 0) window.scrollBy({ top: gap, behavior: "smooth" });
+}
 async function togglePlay() {
   if (video.paused) {
+    keepKeysVisible();
     if (S.piano || S.wait) { await ensurePiano(); if (!samplerReady) { toast("Getting the piano ready…"); await Tone.loaded(); } }
     schedUntil = -1;
     if (S.loop && (video.currentTime < S.loop[0] || video.currentTime > S.loop[1])) video.currentTime = S.loop[0];
