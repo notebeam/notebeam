@@ -382,13 +382,53 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePops(
 function setMenu() { closePops(); }
 
 // ------------------------------------------------------------------ downloads
-// Sheet music PDF: a clean, separate print layout (A4 pages, only the music), never the app screen
-async function printSheet() {
-  const btn = $("#dlPrint"); btn.disabled = true;
+// Sheet music PDF: draws the whole song as clean A4 pages (only the music) and saves a real .pdf file.
+// No print dialog: kids on phones couldn't find "Save as PDF" in it.
+let _jspdf, _font;
+function loadScript(src) {
+  return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
+}
+async function fontCss() { // the page font, inlined so letter names and the title look the same inside the PDF
+  if (_font === undefined) {
+    try {
+      const b = await (await fetch("fonts/DMSans.woff2")).blob();
+      const url = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+      _font = `@font-face{font-family:'DM Sans';font-weight:400 700;src:url(${url}) format('woff2')}`;
+    } catch { _font = ""; }
+  }
+  return _font;
+}
+function svgToJpeg(svg, css, scale) {
+  const w = 794, h = 1123;
+  const c = svg.cloneNode(true);
+  c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  c.setAttribute("width", w); c.setAttribute("height", h);
+  if (!c.getAttribute("viewBox")) c.setAttribute("viewBox", `0 0 ${svg.getAttribute("width") || w} ${svg.getAttribute("height") || h}`);
+  if (css) { const st = document.createElementNS("http://www.w3.org/2000/svg", "style"); st.textContent = css; c.insertBefore(st, c.firstChild); }
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], { type: "image/svg+xml" }));
+  return new Promise((ok, bad) => {
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement("canvas"); cv.width = w * scale; cv.height = h * scale;
+      const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
+      g.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      ok(cv.toDataURL("image/jpeg", 0.9)); cv.width = cv.height = 0;
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error("page image")); };
+    img.src = url;
+  });
+}
+async function saveSheetPdf() {
+  const btn = $("#dlPrint"); if (btn.disabled) return; btn.disabled = true;
   const area = $("#printArea"); area.innerHTML = "";
   const letters = $("#letterNames").checked ? 1 : 0;
+  const t = $("#toast"); t.textContent = "Making your PDF…"; t.hidden = false; clearTimeout(toast._t);
   try {
-    const xml = await (await fetch(`api/jobs/${S.jobId}/sheet?level=${S.level}&shift=${S.shift}&letters=${letters}`)).text();
+    if (!_jspdf) { await loadScript("vendor/jspdf.umd.min.js"); _jspdf = window.jspdf.jsPDF; }
+    const [xml, css] = await Promise.all([
+      fetch(`api/jobs/${S.jobId}/sheet?level=${S.level}&shift=${S.shift}&letters=${letters}`).then((r) => { if (!r.ok) throw new Error("sheet"); return r.text(); }),
+      fontCss(),
+    ]);
     const box = document.createElement("div"); box.className = "print-pages"; area.appendChild(box);
     document.documentElement.classList.add("printing");
     const o = new opensheetmusicdisplay.OpenSheetMusicDisplay(box, {
@@ -403,15 +443,26 @@ async function printSheet() {
     o.EngravingRules.LyricsHeight = 2.4;
     await o.load(xml);
     o.render();
-    const old = document.title; document.title = `${S.result.title} - piano sheet music`; // the PDF's file name
-    // clean up only after the print dialog closes (on iPhone print() returns straight away)
-    window.addEventListener("afterprint", () => { document.title = old; document.documentElement.classList.remove("printing"); area.innerHTML = ""; }, { once: true });
-    await new Promise((r) => setTimeout(r, 250));
-    print();
-  } catch (e) { console.error(e); toast("Couldn't make the PDF. Try again."); area.innerHTML = ""; document.documentElement.classList.remove("printing"); }
-  finally { btn.disabled = false; }
+    const pages = [...box.querySelectorAll("svg")];
+    if (!pages.length) throw new Error("no pages");
+    const scale = pages.length > 12 ? 1.6 : 2; // sharp enough to print, small enough for phones
+    const pdf = new _jspdf({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
+    pdf.setProperties({ title: `${S.result.title} - piano sheet music`, creator: "Notebeam" });
+    for (let i = 0; i < pages.length; i++) {
+      t.textContent = `Making your PDF… page ${i + 1} of ${pages.length}`;
+      if (i) pdf.addPage("a4", "portrait");
+      pdf.addImage(await svgToJpeg(pages[i], css, scale), "JPEG", 0, 0, 210, 297, undefined, "FAST");
+    }
+    const name = `${(S.result.title || "song").replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60) || "song"} - piano sheet music.pdf`;
+    const url = URL.createObjectURL(pdf.output("blob"));
+    const a = document.createElement("a"); a.href = url; a.download = name; a.rel = "noopener";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    toast(`Saved: ${name}`);
+  } catch (e) { console.error(e); toast("Couldn't make the PDF. Try again."); }
+  finally { area.innerHTML = ""; document.documentElement.classList.remove("printing"); btn.disabled = false; }
 }
-$("#dlPrint").onclick = () => { setMenu(false); printSheet(); };
+$("#dlPrint").onclick = () => { setMenu(false); saveSheetPdf(); };
 $("#dlShare").onclick = async () => {
   setMenu(false);
   const u = new URL(location.hostname.endsWith("trycloudflare.com") ? "https://notebeam.github.io/" : location.href); u.search = `?s=${S.jobId}`;
