@@ -43,7 +43,17 @@
   </div>
   <div class="top-r">
     <button class="namechip fbchip" id="fbBtn" title="Tell us what you think"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg><span class="fblbl">Feedback</span></button>
-    <button class="namechip" id="nameBtn" title="What should Notebeam call you?"><span id="nameTxt">Add your name</span></button>
+    <button class="namechip" id="nameBtn" aria-haspopup="true" aria-expanded="false"><span id="nameTxt">Add your name</span></button>
+    <div class="menu whomenu" id="whoMenu" hidden role="dialog" aria-label="Who's playing?">
+      <p class="whoh">Who's playing?</p>
+      <div id="whoList"></div>
+      <button id="whoAdd" class="whoact"><b>+</b> Add someone <small>a brother, sister or friend on this device</small></button>
+      <hr>
+      <button id="whoRename" class="whoact">Change my name</button>
+      <button id="whoMove" class="whoact"><span id="whoMoveTxt">Move my songs to another phone</span> <small>a private link, send it only to yourself</small></button>
+      <button id="whoDel" class="whoact danger" hidden>Remove this player</button>
+      <p class="whonote">Each player's songs and stars stay on this device. Nobody else can see them.</p>
+    </div>
     <form class="nameform" id="nameForm" hidden><input id="nameIn" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><button class="cta sm">OK</button></form>
   </div>
 </header>
@@ -52,6 +62,11 @@
 <main id="home" class="screen">
   <section class="hero">
     <p class="hello" id="hello" hidden></p>
+    <div class="whorow-hero" id="whoRow" hidden aria-label="Who's playing?"></div>
+    <div class="importcard" id="importCard" hidden role="status">
+      <span id="importTxt"></span>
+      <span class="ib"><button class="cta sm" id="importYes">Add them here</button><button class="ghost small" id="importNo">No thanks</button></span>
+    </div>
     <h1>Paste a song.<br><span class="playit" id="playit" aria-label="Play it."><b data-p="60">P</b><b data-p="62">l</b><b data-p="64">a</b><b data-p="65">y</b><span class="sp"> </span><b data-p="67">i</b><b data-p="69">t</b><b data-p="72">.</b></span></h1>
 
     <form id="linkForm" class="linkbar" autocomplete="off" novalidate>
@@ -79,11 +94,6 @@
   <section class="shelf" id="recentWrap" hidden>
     <h2 id="recentH">Your songs</h2>
     <div id="recent" class="cards"></div>
-  </section>
-
-  <section class="shelf" id="freshWrap" hidden>
-    <h2>Just made by others</h2>
-    <div id="fresh" class="cards"></div>
   </section>
 
   <footer class="foot">Made by S</footer>
@@ -168,7 +178,7 @@
     <div class="pop dl">
       <button class="ghost small popbtn" id="dlBtn" aria-label="Download" aria-haspopup="true" aria-expanded="false" data-pop="dlMenu"><svg class="i" aria-hidden="true"><use href="#i-down"/></svg><span class="dl-label">Download</span></button>
       <div class="menu" id="dlMenu" hidden>
-        <button id="dlPrint">Sheet music PDF <small>the whole song, saves to your device</small></button>
+        <a id="dlPrint" href="#" rel="noopener">Sheet music PDF <small>the whole song, saves to your phone or computer</small></a>
         <button id="dlShare">Copy share link <small>friends get the same notes</small></button>
       </div>
     </div>

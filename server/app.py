@@ -362,39 +362,68 @@ def get_midi(jid: str, level: str = "full", shift: int = 0):
     return FileResponse(path, media_type="audio/midi", filename=f"{_safe_name(res['title'])} ({level}).mid")
 
 
+# ---------------------------------------------------------------- sheet music PDF
+# Made here (headless Chromium prints web/sheet-print.html), so phones just download an ordinary file:
+# no in-browser PDF building, which iPhone Safari and in-app browsers (Instagram, Snapchat…) often block.
+PDF_VER = 1
+_pdf_lock = threading.Lock()
+_CHROME = Path.home() / "Library/Caches/ms-playwright/chromium_headless_shell-1217/chrome-headless-shell-mac-arm64/chrome-headless-shell"
+
+
+def _make_pdf(jid: str, shift: int, letters: int, out: Path):
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        kw = {"executable_path": str(_CHROME)} if _CHROME.exists() else {}
+        b = p.chromium.launch(**kw)
+        try:
+            pg = b.new_page(viewport={"width": 794, "height": 1123})
+            pg.goto(f"http://127.0.0.1:8765/sheet-print.html?s={jid}&shift={shift}&letters={letters}", timeout=60000)
+            pg.wait_for_function("window.__pages || window.__err", timeout=120000)
+            err = pg.evaluate("window.__err")
+            if err:
+                raise RuntimeError(err)
+            tmp = out.with_suffix(".tmp")
+            pg.pdf(path=str(tmp), format="A4", print_background=True, prefer_css_page_size=True,
+                   margin={"top": "0", "right": "0", "bottom": "0", "left": "0"})
+            tmp.replace(out)
+        finally:
+            b.close()
+
+
+@app.get("/api/jobs/{jid}/sheet.pdf")
+def get_sheet_pdf(jid: str, shift: int = 0, letters: int = 0, dl: int = 1, warm: int = 0):
+    from urllib.parse import quote
+    res = _result(jid)
+    if "full" not in res["levels"]:
+        raise HTTPException(400)
+    shift = max(-12, min(12, shift)); letters = 1 if letters else 0
+    src = JOBS / jid / "result.json"
+    out = JOBS / jid / f"sheet_v{PDF_VER}_{shift}_{letters}.pdf"
+    with _pdf_lock:
+        if not out.exists() or out.stat().st_mtime < src.stat().st_mtime:
+            try:
+                _make_pdf(jid, shift, letters, out)
+            except Exception:
+                traceback.print_exc()
+                raise HTTPException(500, "Couldn't make the PDF")
+    if warm:
+        return Response(status_code=204)
+    name = f"{_safe_name(res['title'])} - piano sheet music.pdf"
+    ascii_name = name.encode("ascii", "ignore").decode().strip() or "piano sheet music.pdf"
+    kind = "attachment" if dl else "inline"
+    return FileResponse(out, media_type="application/pdf", headers={
+        "Content-Disposition": f"{kind}; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}",
+        "Cache-Control": "no-cache",
+    })
+
+
 SAMPLE_IDS = {"2e71142ead88", "c736f9343e59", "811d0519671a"}
-_fresh_cache = {"t": 0.0, "v": []}
 
 
 @app.get("/api/fresh")
 def fresh():
-    """Songs other people made recently from public links (never uploaded videos), newest first."""
-    if time.time() - _fresh_cache["t"] > 60:
-        rows, seen = [], set()
-        for jf in JOBS.glob("*/job.json"):
-            try:
-                st = json.loads(jf.read_text())
-            except Exception:
-                continue
-            jid = jf.parent.name
-            if st.get("status") != "done" or not st.get("url") or jid in SAMPLE_IDS or not st.get("media"):
-                continue
-            title = _clean_title(st.get("title") or "")
-            if title.lower() in ("video", "media", "song", ""):
-                continue
-            rows.append((st.get("updated", 0), jid, title))
-        out = []
-        seen = {"unnaleunnale", "furelise", "rickastleynevergonnagiveyo", "nevergonnagiveyouup"}
-        for _, jid, title in sorted(rows, reverse=True):
-            k = re.sub(r"\W+", "", title.lower())[:26]
-            if k in seen or any(k.startswith(x) or x.startswith(k) for x in seen):
-                continue
-            seen.add(k)
-            out.append({"id": jid, "title": title})
-            if len(out) >= 8:
-                break
-        _fresh_cache.update(t=time.time(), v=out)
-    return _fresh_cache["v"]
+    """Retired: it showed everyone the songs other people had made. Kept (always empty) for old open tabs."""
+    return []
 
 
 # ---------------------------------------------------------------- feedback (no names, no emails, no IPs kept)

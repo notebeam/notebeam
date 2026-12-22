@@ -499,3 +499,46 @@ html, body { overflow-x: hidden; }
 #play.docview .transport { position: fixed; left: clamp(10px, 2vw, 24px); right: clamp(10px, 2vw, 24px); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 30; box-shadow: 0 -8px 30px rgba(0,0,0,.5); }
 @media (max-width: 760px) { #play.docview { padding-bottom: 128px; } #play.docview .transport { left: 6px; right: 6px; bottom: max(6px, env(safe-area-inset-bottom)); } }
 @media (max-width: 760px) { .pop.dl .menu { right: auto; left: 0; min-width: 220px; max-width: calc(100vw - 130px); } }
+
+/* ---------- who's playing: profiles kept on this device ---------- */
+.top-r { position: relative; }
+.av { --pc: #5b8cff; display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--pc); color: #0d0b1e; font: 800 13px/1 var(--display); font-style: normal; }
+.namechip .av { margin: 0 8px 0 -6px; }
+.whomenu { right: 0; top: calc(100% + 8px); width: 300px; padding: 8px; gap: 2px; z-index: 40; }
+.whoh { margin: 6px 10px 6px; font: 700 15px/1.2 var(--display); }
+#whoList { display: flex; flex-direction: column; gap: 2px; }
+.menu .whorow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; }
+.whorow .av { width: 32px; height: 32px; font-size: 15px; }
+.whorow .wn { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu .whorow small { display: inline; font-size: 12px; }
+.whorow.on { background: var(--ink-3); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.whorow.on small { color: var(--sun); }
+.menu .whoact { font-size: 14.5px; }
+.whoact b { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; border: 1px dashed rgba(255,255,255,.35); font-weight: 700; }
+.menu .whoact.danger { color: #ff8a8e; }
+.whomenu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+.whonote { margin: 6px 10px 4px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+
+.whorow-hero { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.who { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 6px; border-radius: 999px; background: transparent; border: 1px solid var(--line); color: var(--muted); font-weight: 600; font-size: 15px; transition: border-color .15s, background .15s, color .15s; }
+.who .av { width: 28px; height: 28px; font-size: 14px; opacity: .65; transition: opacity .15s; }
+.who:hover { border-color: rgba(255,255,255,.3); color: var(--text); }
+.who.on { color: var(--text); background: var(--ink-2); border-color: var(--pc-on, rgba(255,255,255,.35)); }
+.who.on .av { opacity: 1; box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--pc); }
+.who.add { width: 40px; padding: 0; justify-content: center; border-style: dashed; font-size: 20px; font-weight: 500; }
+
+.importcard { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; background: var(--ink-2); border: 1px solid rgba(255,216,77,.45); font-weight: 600; }
+.importcard .ib { display: flex; gap: 8px; }
+.importcard .ghost.small { padding: 8px 14px; }
+
+@media (max-width: 600px) {
+  .whomenu { position: fixed; left: 8px; right: 8px; top: auto; bottom: max(8px, env(safe-area-inset-bottom)); width: auto; padding: 10px; border-radius: 18px; max-height: 80dvh; overflow-y: auto; }
+  .menu .whorow, .menu .whoact { padding: 12px 10px; }
+  .namechip .av { margin-right: 6px; }
+}
+#nameTxt { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whorow-hero { justify-content: center; }
+.importcard { justify-content: center; text-align: center; }
+.importcard > span:first-child { flex: 1 1 100%; }
+.importcard .ib { justify-content: center; }
+@media (max-width: 374px) { .namechip:not(.set) #nameTxt { font-size: 0; } .namechip:not(.set) #nameTxt::after { content: "Your name"; font-size: 13px; } }

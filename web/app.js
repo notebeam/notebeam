@@ -20,9 +20,9 @@ const GAME = { on: false, hits: 0, combo: 0, best: 0, t0: 0 };
 const FX = [];
 
 // ------------------------------------------------------------------ helpers
-function toast(msg) {
+function toast(msg, ms = 2600) {
   const t = $("#toast"); t.textContent = msg; t.hidden = false;
-  clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 2600);
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), ms);
 }
 function keyFlats(tonic, mode) { return (mode === "major" ? FLAT_MAJOR : FLAT_MINOR).has(((tonic % 12) + 12) % 12); }
 function noteName(p, flats) { return (flats ? FLAT : SHARP)[((p % 12) + 12) % 12]; }
@@ -224,12 +224,35 @@ function startDemo(R) {
   requestAnimationFrame(frame);
 }
 
-// ------------------------------------------------------------------ recent songs (this device only)
-function getRecent() { try { return JSON.parse(localStorage.getItem("nb_recent") || "[]"); } catch { return []; } }
+// ------------------------------------------------------------------ profiles: each player's own songs, kept on this device only
+// Nothing about who made what is ever sent to the server, and there's no shared "made by others" list.
+// A shared phone or iPad can hold several players; "Move my songs" carries a player's list in a link
+// whose #fragment never leaves the browser (servers don't see it).
+const PF_KEY = "nb_profiles";
+const PF_COLORS = ["#5b8cff", "#ff5a5f", "#4cd97b", "#ffd84d", "#b07cff", "#ff9f43", "#3dd6d0"];
+const MAX_SONGS = 30;
+function pfLoad() {
+  let d; try { d = JSON.parse(localStorage.getItem(PF_KEY) || "null"); } catch { d = null; }
+  if (!d || !Array.isArray(d.list) || !d.list.length) { // first visit, or moving over from the old one-list version
+    const old = (k, f) => { try { return JSON.parse(localStorage.getItem(k) || f); } catch { return JSON.parse(f); } };
+    const p = { id: pfNewId(), name: (localStorage.getItem("nb_name") || "").trim(), color: PF_COLORS[0], songs: old("nb_recent", "[]"), best: old("nb_best", "{}") };
+    d = { active: p.id, list: [p] };
+    localStorage.setItem(PF_KEY, JSON.stringify(d));
+    for (const k of ["nb_name", "nb_recent", "nb_best"]) localStorage.removeItem(k);
+  }
+  if (!d.list.some((p) => p.id === d.active)) d.active = d.list[0].id;
+  return d;
+}
+function pfNewId() { return Math.random().toString(36).slice(2, 9); }
+let PF = pfLoad();
+function pfSave() { localStorage.setItem(PF_KEY, JSON.stringify(PF)); }
+function me() { return PF.list.find((p) => p.id === PF.active); }
+function getRecent() { return me().songs || []; }
+function getBest() { return me().best || {}; }
 function saveRecent(st) {
-  const list = getRecent().filter((r) => r.id !== st.id);
-  list.unshift({ id: st.id, title: st.result?.title || st.title || "Song", thumb: st.thumb || null, at: Date.now() });
-  localStorage.setItem("nb_recent", JSON.stringify(list.slice(0, 12)));
+  const p = me(); const list = (p.songs || []).filter((r) => r.id !== st.id);
+  list.unshift({ id: st.id, title: st.result?.title || st.title || "Song", at: Date.now() });
+  p.songs = list.slice(0, MAX_SONGS); pfSave();
 }
 const SAMPLE_IDS = new Set([...document.querySelectorAll("#samples .card")].map((c) => c.dataset.id));
 function songCard(r) {
@@ -241,21 +264,14 @@ function songCard(r) {
   b.onclick = () => { show("working"); $("#workTitle").textContent = r.title; $("#steps").innerHTML = ""; poll(r.id); };
   return b;
 }
-async function renderFresh() {
-  try {
-    const mine = new Set(getRecent().map((r) => r.id));
-    const list = (await (await fetch("api/fresh")).json()).filter((r) => !mine.has(r.id)).slice(0, 6);
-    if (list.length > 3) list.length = list.length - (list.length % 3); // full rows only
-    $("#fresh").replaceChildren(...list.map(songCard));
-    $("#freshWrap").hidden = !list.length;
-  } catch { $("#freshWrap").hidden = true; }
-}
 function renderRecent() {
-  renderFresh();
   const list = getRecent().filter((r) => !SAMPLE_IDS.has(r.id));
+  const n = me().name;
+  $("#recentH").textContent = n ? `${n}'s songs` : "Your songs";
   $("#recentWrap").hidden = !list.length;
-  $("#recent").innerHTML = "";
-  for (const r of list) $("#recent").append(songCard(r));
+  $("#recent").replaceChildren(...list.map(songCard));
+  for (const c of $$("#samples .card")) addStars(c, c.dataset.id);
+  paintName();
 }
 
 // ------------------------------------------------------------------ beat map
@@ -382,87 +398,44 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePops(
 function setMenu() { closePops(); }
 
 // ------------------------------------------------------------------ downloads
-// Sheet music PDF: draws the whole song as clean A4 pages (only the music) and saves a real .pdf file.
-// No print dialog: kids on phones couldn't find "Save as PDF" in it.
-let _jspdf, _font;
-function loadScript(src) {
-  return new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });
-}
-async function fontCss() { // the page font, inlined so letter names and the title look the same inside the PDF
-  if (_font === undefined) {
-    try {
-      const b = await (await fetch("fonts/DMSans.woff2")).blob();
-      const url = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
-      _font = `@font-face{font-family:'DM Sans';font-weight:400 700;src:url(${url}) format('woff2')}`;
-    } catch { _font = ""; }
-  }
-  return _font;
-}
-function svgToJpeg(svg, css, scale) {
-  const w = 794, h = 1123;
-  const c = svg.cloneNode(true);
-  c.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  c.setAttribute("width", w); c.setAttribute("height", h);
-  if (!c.getAttribute("viewBox")) c.setAttribute("viewBox", `0 0 ${svg.getAttribute("width") || w} ${svg.getAttribute("height") || h}`);
-  if (css) { const st = document.createElementNS("http://www.w3.org/2000/svg", "style"); st.textContent = css; c.insertBefore(st, c.firstChild); }
-  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], { type: "image/svg+xml" }));
-  return new Promise((ok, bad) => {
-    const img = new Image();
-    img.onload = () => {
-      const cv = document.createElement("canvas"); cv.width = w * scale; cv.height = h * scale;
-      const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height);
-      g.drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
-      ok(cv.toDataURL("image/jpeg", 0.9)); cv.width = cv.height = 0;
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error("page image")); };
-    img.src = url;
-  });
-}
-async function saveSheetPdf() {
-  const btn = $("#dlPrint"); if (btn.disabled) return; btn.disabled = true;
-  const area = $("#printArea"); area.innerHTML = "";
+// Sheet music PDF: the server makes it (A4 pages, only the music) and the button is a plain link to that file,
+// so phones download it the normal way. iPhone in-app browsers (Instagram, Snapchat, TikTok…) can't save files,
+// so there it opens in the built-in PDF viewer instead, where Share → Save to Files works.
+const UA = navigator.userAgent;
+const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const IS_ANDROID = /Android/.test(UA);
+const IN_APP = /FBAN|FBAV|FB_IAB|Instagram|Snapchat|musical_ly|BytedanceWebview|TikTok|Line\/|LinkedInApp|Pinterest|Twitter|GSA\//.test(UA);
+const PDF_INLINE = IS_IOS && IN_APP;
+let pdfWarm = { key: "", p: null, ok: null };
+function pdfUrl(extra = "") {
   const letters = $("#letterNames").checked ? 1 : 0;
-  const t = $("#toast"); t.textContent = "Making your PDF…"; t.hidden = false; clearTimeout(toast._t);
-  try {
-    if (!_jspdf) { await loadScript("vendor/jspdf.umd.min.js"); _jspdf = window.jspdf.jsPDF; }
-    const [xml, css] = await Promise.all([
-      fetch(`api/jobs/${S.jobId}/sheet?level=${S.level}&shift=${S.shift}&letters=${letters}`).then((r) => { if (!r.ok) throw new Error("sheet"); return r.text(); }),
-      fontCss(),
-    ]);
-    const box = document.createElement("div"); box.className = "print-pages"; area.appendChild(box);
-    document.documentElement.classList.add("printing");
-    const o = new opensheetmusicdisplay.OpenSheetMusicDisplay(box, {
-      autoResize: false, backend: "svg", drawTitle: true, drawComposer: false, drawCredits: false, drawPartNames: false,
-      pageFormat: "A4_P", pageBackgroundColor: "#FFFFFF", defaultFontFamily: "DM Sans",
-      coloringMode: 2, coloringEnabled: true,
-      coloringSetCustom: ["#e0383e", "#ee7d16", "#c9a200", "#1fa653", "#139c97", "#3463e0", "#8a4fe0", "#111111"],
-      colorStemsLikeNoteheads: false,
-    });
-    o.EngravingRules.RenderLyrics = true;
-    o.EngravingRules.LyricsXPaddingFactorForLongLyrics = 1.6;
-    o.EngravingRules.LyricsHeight = 2.4;
-    await o.load(xml);
-    o.render();
-    const pages = [...box.querySelectorAll("svg")];
-    if (!pages.length) throw new Error("no pages");
-    const scale = pages.length > 12 ? 1.6 : 2; // sharp enough to print, small enough for phones
-    const pdf = new _jspdf({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
-    pdf.setProperties({ title: `${S.result.title} - piano sheet music`, creator: "Notebeam" });
-    for (let i = 0; i < pages.length; i++) {
-      t.textContent = `Making your PDF… page ${i + 1} of ${pages.length}`;
-      if (i) pdf.addPage("a4", "portrait");
-      pdf.addImage(await svgToJpeg(pages[i], css, scale), "JPEG", 0, 0, 210, 297, undefined, "FAST");
-    }
-    const name = `${(S.result.title || "song").replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60) || "song"} - piano sheet music.pdf`;
-    const url = URL.createObjectURL(pdf.output("blob"));
-    const a = document.createElement("a"); a.href = url; a.download = name; a.rel = "noopener";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-    toast(`Saved: ${name}`);
-  } catch (e) { console.error(e); toast("Couldn't make the PDF. Try again."); }
-  finally { area.innerHTML = ""; document.documentElement.classList.remove("printing"); btn.disabled = false; }
+  return `api/jobs/${S.jobId}/sheet.pdf?shift=${S.shift}&letters=${letters}&dl=${PDF_INLINE ? 0 : 1}${extra}`;
 }
-$("#dlPrint").onclick = () => { setMenu(false); saveSheetPdf(); };
+function warmPdf() { // make the file while the kid is still looking at the menu, so the tap downloads at once
+  const key = pdfUrl();
+  if (pdfWarm.key === key && pdfWarm.ok !== false) return pdfWarm.p;
+  const w = { key, ok: null }; pdfWarm = w;
+  w.p = fetch(pdfUrl("&warm=1")).then((r) => (w.ok = r.ok)).catch(() => (w.ok = false));
+  return w.p;
+}
+function syncPdfLink() {
+  const a = $("#dlPrint"); if (!S.jobId) return;
+  a.href = pdfUrl();
+  const name = `${(S.result?.title || "song").replace(/[\\/:*?"<>|]+/g, "").trim().slice(0, 60) || "song"} - piano sheet music.pdf`;
+  if (PDF_INLINE) a.removeAttribute("download"); else a.download = name;
+}
+$("#dlBtn").addEventListener("click", () => { syncPdfLink(); warmPdf(); });
+$("#dlPrint").addEventListener("click", async (e) => {
+  syncPdfLink();
+  if (pdfWarm.key === pdfUrl() && pdfWarm.ok === false) { // server couldn't make it: never send the kid to an error page
+    e.preventDefault(); toast("Getting it ready, tap again in a moment"); pdfWarm.ok = null; pdfWarm.key = ""; warmPdf(); return;
+  }
+  setTimeout(() => setMenu(false), 0);
+  toast(PDF_INLINE ? "Opening your sheet music… tap Share → Save to Files to keep it"
+    : IS_IOS ? "Downloading… find it in the Files app → Downloads"
+    : IS_ANDROID ? "Downloading… it'll be in your Downloads"
+    : "Downloading your sheet music…", 6000);
+});
 $("#dlShare").onclick = async () => {
   setMenu(false);
   const u = new URL(location.hostname.endsWith("trycloudflare.com") ? "https://notebeam.github.io/" : location.href); u.search = `?s=${S.jobId}`;
@@ -966,24 +939,138 @@ const sid = new URL(location.href).searchParams.get("s");
 if (sid) { show("working"); $("#workTitle").textContent = "Opening your song…"; $("#steps").innerHTML = ""; poll(sid); }
 else { show("home"); renderRecent(); }
 
-// ------------------------------------------------------------------ personal touches (kept on this device only)
-const NAME_KEY = "nb_name";
-function myName() { return (localStorage.getItem(NAME_KEY) || "").trim(); }
-function paintName() {
-  const n = myName();
-  $("#nameTxt").textContent = n ? `Hi, ${n}` : "Add your name";
-  $("#nameBtn").classList.toggle("set", !!n);
-  $("#hello").hidden = !n; $("#hello").textContent = n ? `Hey ${n}!` : "";
+// ------------------------------------------------------------------ who's playing (names, switching, moving songs)
+function myName() { return (me().name || "").trim(); }
+function avatar(p, cls = "av") {
+  const i = document.createElement("i"); i.className = cls; i.style.setProperty("--pc", p.color);
+  i.textContent = (p.name || "?").trim().charAt(0).toUpperCase() || "?"; i.setAttribute("aria-hidden", "true"); return i;
 }
-$("#nameBtn").onclick = () => { $("#nameBtn").hidden = true; $("#nameForm").hidden = false; $("#nameIn").value = myName(); $("#nameIn").focus(); };
+function paintName() {
+  const p = me(); const n = myName();
+  $("#nameTxt").textContent = n || "Add your name";
+  $("#nameBtn").classList.toggle("set", !!n);
+  $("#nameBtn").querySelector(".av")?.remove(); if (n) $("#nameBtn").prepend(avatar(p));
+  $("#nameBtn").setAttribute("aria-label", n ? `Playing as ${n}. Switch player` : "Add your name");
+  $("#hello").hidden = !n; $("#hello").textContent = n ? `Hey ${n}!` : "";
+  // a shared phone or iPad: one tap on your face to switch
+  const row = $("#whoRow"); const many = PF.list.length > 1;
+  row.hidden = !many;
+  if (many) row.replaceChildren(...PF.list.map((q) => {
+    const b = document.createElement("button"); b.className = "who" + (q.id === PF.active ? " on" : "");
+    b.setAttribute("aria-pressed", String(q.id === PF.active));
+    b.append(avatar(q), Object.assign(document.createElement("span"), { textContent: q.name || "Player" }));
+    b.onclick = () => switchTo(q.id); return b;
+  }), Object.assign(document.createElement("button"), { className: "who add", textContent: "+", title: "Add someone", ariaLabel: "Add someone", onclick: () => openWho("add") }));
+  if (many) $("#hello").hidden = true;
+}
+function switchTo(id) {
+  if (id === PF.active) return;
+  PF.active = id; pfSave(); renderRecent(); closeWho();
+  toast(`Hi ${myName() || "there"}! These are your songs.`);
+}
+// the name chip: first time it just asks your name; after that it opens "Who's playing?"
+let nameMode = "rename";
+function askName(mode) {
+  nameMode = mode; closeWho();
+  $("#nameBtn").hidden = true; $("#nameForm").hidden = false;
+  $("#nameIn").value = mode === "rename" ? myName() : ""; $("#nameIn").placeholder = mode === "add" ? "New player's name" : "Your name";
+  $("#nameIn").focus();
+}
+$("#nameBtn").onclick = (e) => { e.stopPropagation(); if (!myName() && PF.list.length === 1) askName("rename"); else toggleWho(); };
 $("#nameForm").onsubmit = (e) => {
   e.preventDefault();
   const v = $("#nameIn").value.replace(/[<>]/g, "").trim().slice(0, 16);
-  if (v) localStorage.setItem(NAME_KEY, v); else localStorage.removeItem(NAME_KEY);
-  $("#nameForm").hidden = true; $("#nameBtn").hidden = false; paintName();
+  $("#nameForm").hidden = true; $("#nameBtn").hidden = false;
+  if (nameMode === "add") {
+    if (v) {
+      const same = PF.list.find((p) => p.name.toLowerCase() === v.toLowerCase());
+      if (same) { switchTo(same.id); return; }
+      const used = new Set(PF.list.map((p) => p.color));
+      const p = { id: pfNewId(), name: v, color: PF_COLORS.find((c) => !used.has(c)) || PF_COLORS[PF.list.length % PF_COLORS.length], songs: [], best: {} };
+      PF.list.push(p); PF.active = p.id; pfSave(); renderRecent(); toast(`Hi ${v}! Your songs will show up here.`);
+    }
+  } else { me().name = v; pfSave(); renderRecent(); }
+  nameMode = "rename";
 };
 $("#nameIn").addEventListener("blur", () => setTimeout(() => { if (!$("#nameForm").hidden) $("#nameForm").requestSubmit(); }, 120));
+
+function toggleWho() { $("#whoMenu").hidden ? openWho() : closeWho(); }
+function closeWho() { $("#whoMenu").hidden = true; $("#nameBtn").setAttribute("aria-expanded", "false"); }
+function openWho(then) {
+  if (then === "add") { askName("add"); return; }
+  closePops();
+  const box = $("#whoList"); box.replaceChildren(...PF.list.map((q) => {
+    const b = document.createElement("button"); b.className = "whorow" + (q.id === PF.active ? " on" : "");
+    const n = (q.songs || []).filter((r) => !SAMPLE_IDS.has(r.id)).length;
+    b.append(avatar(q), Object.assign(document.createElement("span"), { className: "wn", textContent: q.name || "Player" }),
+      Object.assign(document.createElement("small"), { textContent: q.id === PF.active ? "playing now" : `${n} song${n === 1 ? "" : "s"}` }));
+    b.onclick = () => switchTo(q.id); return b;
+  }));
+  $("#whoMoveTxt").textContent = `Move ${myName() ? myName() + "'s" : "my"} songs to another phone`;
+  $("#whoDel").textContent = `Remove ${myName() || "this player"} from this device`; $("#whoDel").dataset.armed = "";
+  $("#whoDel").hidden = PF.list.length < 2;
+  $("#whoMenu").hidden = false; $("#nameBtn").setAttribute("aria-expanded", "true");
+}
+document.addEventListener("click", (e) => { if (!$("#whoMenu").hidden && !e.target.closest("#whoMenu, #nameBtn")) closeWho(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeWho(); });
+$("#whoAdd").onclick = () => askName("add");
+$("#whoRename").onclick = () => askName("rename");
+$("#whoDel").onclick = () => {
+  const b = $("#whoDel");
+  if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = `Tap again to remove ${myName() || "this player"} and their songs`; return; }
+  PF.list = PF.list.filter((p) => p.id !== PF.active); PF.active = PF.list[0].id; pfSave(); closeWho(); renderRecent();
+  toast(`Removed. Now playing as ${myName() || "you"}.`);
+};
+// a private link that carries this player's list: the part after # never reaches any server
+function moveLink() {
+  const p = me();
+  const data = { n: p.name, c: p.color, s: (p.songs || []).filter((r) => !SAMPLE_IDS.has(r.id)).map((r) => [r.id, (r.title || "").slice(0, 48)]), b: p.best || {} };
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(data)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return `https://notebeam.github.io/#me=${b64}`;
+}
+$("#whoMove").onclick = async () => {
+  const url = moveLink(); const who = myName();
+  closeWho();
+  if (navigator.share && (IS_IOS || IS_ANDROID)) {
+    try { await navigator.share({ title: who ? `${who}'s Notebeam songs` : "My Notebeam songs", text: "Open this on your other phone to get my songs.", url }); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast("Link copied. Open it on your other phone or computer.", 4500); }
+  catch { prompt("Copy this link and open it on your other device:", url); }
+};
+function readMoveLink() {
+  const m = location.hash.match(/[#&]me=([\w-]+)/); if (!m) return null;
+  try {
+    const j = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g, "+").replace(/_/g, "/")))));
+    const songs = (j.s || []).filter((x) => Array.isArray(x) && /^[a-f0-9]{12}$/.test(x[0])).slice(0, MAX_SONGS)
+      .map(([id, title]) => ({ id, title: String(title || "Song").slice(0, 80), at: Date.now() }));
+    return { name: String(j.n || "").replace(/[<>]/g, "").trim().slice(0, 16), color: PF_COLORS.includes(j.c) ? j.c : null, songs, best: typeof j.b === "object" && j.b ? j.b : {} };
+  } catch { return null; }
+}
+function offerImport() {
+  const inc = readMoveLink(); history.replaceState(null, "", location.pathname + location.search);
+  if (!inc || !inc.songs.length) return;
+  const card = $("#importCard");
+  $("#importTxt").textContent = `${inc.name ? inc.name + "'s" : "Your"} ${inc.songs.length} song${inc.songs.length === 1 ? "" : "s"} from your other device`;
+  card.hidden = false;
+  $("#importNo").onclick = () => (card.hidden = true);
+  $("#importYes").onclick = () => {
+    let p = inc.name && PF.list.find((q) => q.name.toLowerCase() === inc.name.toLowerCase());
+    if (!p && !myName() && !getRecent().filter((r) => !SAMPLE_IDS.has(r.id)).length) p = me(); // empty first profile: just fill it
+    if (!p) { p = { id: pfNewId(), name: inc.name, color: inc.color || PF_COLORS[PF.list.length % PF_COLORS.length], songs: [], best: {} }; PF.list.push(p); }
+    if (!p.name) p.name = inc.name;
+    const have = new Set((p.songs || []).map((r) => r.id));
+    p.songs = [...(p.songs || []), ...inc.songs.filter((r) => !have.has(r.id))].slice(0, MAX_SONGS);
+    for (const [id, lv] of Object.entries(inc.best)) {
+      if (!/^[a-f0-9]{12}$/.test(id) || typeof lv !== "object") continue;
+      p.best[id] = p.best[id] || {};
+      for (const [k, v] of Object.entries(lv)) if (Number.isFinite(+v)) p.best[id][k] = Math.max(+p.best[id][k] || 0, Math.min(3, +v));
+    }
+    PF.active = p.id; pfSave(); card.hidden = true; renderRecent();
+    toast(`All set${p.name ? ", " + p.name : ""}! Your songs are here now.`, 4000);
+  };
+}
 paintName();
+offerImport();
 
 // "Play it." and the waiting keyboard are little pianos you can poke
 function pokeable(el) {
@@ -1083,9 +1170,9 @@ function finishRun() {
   if (GAME.hits < 3) return;
   const total = S.notes.filter((n) => n.s >= GAME.t0 - 0.05 && n.s <= video.currentTime + 0.05).length || 1;
   const r = GAME.hits / total; const stars = r >= 0.85 ? 3 : r >= 0.55 ? 2 : 1;
-  const key = `${S.jobId}`; const all = JSON.parse(localStorage.getItem("nb_best") || "{}");
+  const key = `${S.jobId}`; const all = me().best = getBest();
   const prev = all[key]?.[S.level] || 0; all[key] = { ...(all[key] || {}), [S.level]: Math.max(prev, stars) };
-  localStorage.setItem("nb_best", JSON.stringify(all));
+  pfSave();
   const n = myName();
   $("#doneStars").innerHTML = [1, 2, 3].map((i) => `<i class="${i <= stars ? "on" : ""}" style="--d:${i * 0.15}s">★</i>`).join("");
   $("#doneTitle").textContent = stars === 3 ? (n ? `Wow, ${n}!` : "Wow!") : stars === 2 ? (n ? `Nice one, ${n}!` : "Nice one!") : (n ? `Good start, ${n}!` : "Good start!");
@@ -1099,8 +1186,9 @@ function finishRun() {
 $("#doneAgain").onclick = () => { $("#doneCard").hidden = true; S.quietSeek = true; video.currentTime = Math.max(0, GAME.t0); startRun(); video.play().catch(() => {}); };
 $("#doneUp").onclick = () => { $("#doneCard").hidden = true; const next = { easy: "medium", medium: "full" }[S.level]; $(`#levelSeg [data-level=${next}]`)?.click(); };
 function addStars(el, id) {
-  const b = JSON.parse(localStorage.getItem("nb_best") || "{}")[id]; if (!b) return;
-  const st = Math.max(...Object.values(b)); el.querySelector(".mystars")?.remove();
+  el.querySelector(".mystars")?.remove();
+  const b = getBest()[id]; if (!b || !Object.keys(b).length) return;
+  const st = Math.max(...Object.values(b));
   el.append(Object.assign(document.createElement("span"), { className: "mystars", textContent: "★".repeat(st) + "☆".repeat(3 - st) }));
 }
 

@@ -25,7 +25,8 @@ Kids and teens (10–20) learning piano want to play the songs they actually lis
 3. You get the full song (both hands) in three ways to read it:
 
 - **Play-along**: falling notes onto a keyboard. Tap the on-screen keys or plug in a MIDI keyboard; it scores you and gives stars. *Wait for me* pauses until you hit the right key.
-- **Sheet music and letter notes**: the whole song on one scrolling page; sheet music saves straight to the device as a clean A4 PDF file (no print dialog).
+- **Sheet music and letter notes**: the whole song on one scrolling page; one tap downloads the sheet music as a crisp A4 PDF (made on the server, so it works on iPhone, Android and in-app browsers).
+- **Who's playing?**: kids sharing a phone or iPad each get their own songs and stars. A private link moves your songs to another device.
 - **Piano version**: hear the song played on a grand piano (by default), or switch to the original audio.
 - Speed control, section loop, transpose, one-tap feedback. No account needed.
 
@@ -37,7 +38,9 @@ Kids and teens (10–20) learning piano want to play the songs they actually lis
 | One version of the notes (the full song), not Easy / Medium / Full | In the kid test the three levels confused them more than they helped | Beginners get no simpler version; *Key & hands* (one hand, white keys) and *Speed* are the way in |
 | Plain sheet music by default; letter names are a switch | Kids who read music found letters under the notes cluttered; the ones who need letters turn them on once and it remembers | One extra tap for letter readers |
 | Piano version plays by default, not the original | First review: the original band doesn't show you *what your hands should play*; the piano version does | A synthesized piano is judged harshly. I invested in making it sound played (pedal, phrasing, room) |
-| No accounts; songs and stars live on the device | Kids' privacy, zero sign-up friction | No cross-device history |
+| No accounts; songs and stars live on the device, per player | Kids' privacy, zero sign-up friction. Kid test: everyone on the one link could see what others had made, so that list is gone | Clearing the browser clears your list |
+| Moving songs uses a link whose data sits after the `#` | That part of a link is never sent to any server, so moving devices needs no account and stores nothing about the kid | Anyone given the link sees that song list, so it says "send it to yourself" |
+| The sheet-music PDF is made on the server, and the button is a plain link | Kid test: building the PDF in the phone's browser failed on phones (blocked saves, in-app browsers, memory). A plain link to a file is the most reliable thing a phone can do | The Mac does the work (under 1 s a song, then cached) |
 | Feedback is one tap (three faces) plus an optional line; emails and phone numbers are stripped automatically | It's the only feedback a 12-year-old will give | Thin signal per reply |
 | **$0 budget**: runs on one Mac, reached through a free Cloudflare tunnel, with a fixed GitHub Pages address that redirects to it. A watchdog restarts things and updates the address | Free was a hard constraint | Offline when the Mac sleeps (visitors see a "napping" page); one song processes at a time |
 

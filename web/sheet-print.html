@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sheet music</title>
+<link rel="stylesheet" href="fonts.css">
+<meta name="robots" content="noindex">
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  html, body { margin: 0; background: #fff; }
+  #pages { width: 794px; }
+  #pages > div { width: 794px; height: 1123px; overflow: hidden; break-after: page; page-break-after: always; }
+  #pages > div:last-child { break-after: auto; page-break-after: auto; }
+  #pages svg { display: block; width: 794px; height: 1123px; }
+  #pages img { display: none; }
+</style>
+</head>
+<body>
+<div id="pages"></div>
+<script src="vendor/osmd.min.js"></script>
+<script>
+// Used only by the server to make the sheet-music PDF (one A4 page per OSMD page).
+(async () => {
+  try {
+    const q = new URLSearchParams(location.search);
+    const id = q.get("s"), shift = q.get("shift") || 0, letters = q.get("letters") || 0;
+    const xml = await (await fetch(`api/jobs/${id}/sheet?level=full&shift=${shift}&letters=${letters}`)).text();
+    await document.fonts.load("16px 'DM Sans'");
+    const o = new opensheetmusicdisplay.OpenSheetMusicDisplay(document.getElementById("pages"), {
+      autoResize: false, backend: "svg", drawTitle: true, drawComposer: false, drawCredits: false, drawPartNames: false,
+      pageFormat: "A4_P", pageBackgroundColor: "#FFFFFF", defaultFontFamily: "DM Sans",
+      coloringMode: 2, coloringEnabled: true,
+      coloringSetCustom: ["#e0383e", "#ee7d16", "#c9a200", "#1fa653", "#139c97", "#3463e0", "#8a4fe0", "#111111"],
+      colorStemsLikeNoteheads: false,
+    });
+    o.EngravingRules.RenderLyrics = true;
+    o.EngravingRules.LyricsXPaddingFactorForLongLyrics = 1.6;
+    o.EngravingRules.LyricsHeight = 2.4;
+    await o.load(xml);
+    o.render();
+    await document.fonts.ready;
+    window.__pages = document.querySelectorAll("#pages svg").length;
+  } catch (e) { window.__err = String(e); }
+})();
+</script>
+</body>
+</html>
