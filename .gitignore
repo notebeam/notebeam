@@ -9,3 +9,11 @@ __pycache__/
 *.pyc
 .DS_Store
 .impeccable/
+# rhythm test bench: rendered audio, model caches and outputs stay local
+bench/audio/
+bench/cache/
+bench/out*/
+bench/stage/
+bench/work*/
+bench/*.log
+bench/*.err

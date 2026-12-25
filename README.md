@@ -35,6 +35,7 @@ Kids and teens (10–20) learning piano want to play the songs they actually lis
 | Decision | Why | Cost I accepted |
 |---|---|---|
 | Play-along first, sheet music second | Most 10–20 beginners can't read notation yet; falling notes are what they already know from tutorials and games | Sheet music still has to be right, so it gets the same notes |
+| Rhythm follows printed-music conventions (meter, beams, rests), and the play-along follows the sheet | Kids who read music said the old rhythm "wasn't how piano sheets look"; what you see and what you play should match | A loose, rubato performance gets simplified to plain rhythms rather than written exactly |
 | One version of the notes (the full song), not Easy / Medium / Full | In the kid test the three levels confused them more than they helped | Beginners get no simpler version; *Key & hands* (one hand, white keys) and *Speed* are the way in |
 | Plain sheet music by default; letter names are a switch | Kids who read music found letters under the notes cluttered; the ones who need letters turn them on once and it remembers | One extra tap for letter readers |
 | Piano version plays by default, not the original | First review: the original band doesn't show you *what your hands should play*; the piano version does | A synthesized piano is judged harshly. I invested in making it sound played (pedal, phrasing, room) |
@@ -61,6 +62,26 @@ Kids and teens (10–20) learning piano want to play the songs they actually lis
 | Brighter piano EQ | Scored worse | ❌ |
 
 **Speed** (4½-minute song): processing went from 40–50 s to **about 20 s**, and paste-to-finished is **45 s** including the download. Profiling showed the singing-to-notes step was 60% of the time, so that's where the work went.
+
+## Measuring rhythm: does the sheet look like printed music?
+
+Kid feedback: *"the notes are right, but the rhythm isn't written the way piano sheets write it."* That was true. The page had no beams, lots of tiny rests, only 4/4 or 3/4, and some songs at the wrong speed. Shape of You was marked 129 bpm; printed sheets say 96.
+
+- **Answer key:** 10 public-domain scores (Mozart, Joplin, Chopin, Schubert, Bach, folk tunes in 6/8, 12/8, 3/8 and 2/4), played on the app's own piano samples with a human touch, then run through Notebeam. Its sheet is compared with the original note by note (`bench/bench.py`).
+- **Learned from printed music:** which rhythms a beat usually holds was counted from about 300 public-domain scores (about 90,000 beats). Notebeam snaps each beat to the most likely printed rhythm (`server/rhythm.py`).
+
+| | Before | After |
+|---|---|---|
+| Speed matches the printed score | 5 / 10 | **10 / 10** |
+| Time signature right (6/8 and 12/8 count as the same) | 3 / 10 | **9 / 10** |
+| Notes in the right place in the bar | 50% | **93%** |
+| Note lengths right | 29% | **86%** |
+
+Kids' real songs now match published sheets: Shape of You **4/4 at 96**, Perfect **12/8 at 63**, Never Gonna Give You Up **4/4 at 113**, Für Elise **3/8**.
+
+The biggest single bug: the beat tracker hears each beat about 60 ms after the note starts. That pushed notes a 16th late, which made strange syncopations and extra rests.
+
+Also added: beams grouped by the beat, the usual syncopation shapes (8th–quarter–8th), rests that sit on beats, pickup bars, and triplets only when the music really has them. Sung melodies are simplified to the 16th grid, as pop sheets do.
 
 ## Testing
 

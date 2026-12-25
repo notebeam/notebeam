@@ -18,6 +18,7 @@ if not hasattr(torch.jit, "script"):  # torch 2.16 dropped torch.jit.script; tra
 
 from . import music as M
 from . import notation as N
+from . import rhythm as R
 
 MAX_SECONDS = float(os.environ.get("KEYNOTES_MAX_SECONDS", 420))
 DEVICE = os.environ.get("KEYNOTES_DEVICE") or ("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
@@ -190,9 +191,7 @@ def process(src: Path, workdir: Path, kind: str = "auto", title: str = "Untitled
     y22 = librosa.resample(mono, orig_sr=sr, target_sr=22050)
 
     progress(0.10, "Finding the beat")
-    bpm, beats = M.beat_grid(y22, 22050, duration)
-    bmap = M.BeatMap(beats)
-    n_beats = len(beats)
+    _, tracked = M.beat_grid(y22, 22050, duration)
 
     vocals = accomp = None
     if kind in ("auto", "song"):
@@ -206,34 +205,37 @@ def process(src: Path, workdir: Path, kind: str = "auto", title: str = "Untitled
             kind = "song" if ratio > 0.18 else "piano"
 
     levels = {}
-    chords_per_beat = [None] * n_beats
     if kind == "piano":
         progress(0.40, "Writing down every piano note")
-        full = transcribe_piano(wav)
-        if not full:
+        raw = transcribe_piano(wav)
+        if not raw:
             raise ValueError("I couldn't hear any piano notes in that video.")
-        full = M.split_hands(full)
+        raw = M.split_hands(raw)
+        progress(0.70, "Working out the rhythm")
+        times = np.array([n["start"] for n in raw])
+        w = np.array([0.4 + n.get("vel", 80) / 127 for n in raw])
+        low = R.bass_weights(raw)
+        beats, meter, bpm = R.find_meter(tracked, duration, times, w, low, log=_log)
+        bmap = M.BeatMap(beats)
+        period = 60.0 / bpm
+        phase = R.downbeat_phase(times, low, beats, meter.bpb)
+        full = R.quantise_notes(raw, bmap, meter, period)
         progress(0.80, "Making easy and medium versions")
-        mel = M.skyline([n for n in full if n["hand"] == "R"])
+        mel = M.skyline([n for n in raw if n["hand"] == "R"])
         mel = [{**n, "hand": "R"} for n in mel]
-        bass = M.skyline([{**n, "pitch": -n["pitch"]} for n in full if n["hand"] == "L"], min_gap=0.2)
+        bass = M.skyline([{**n, "pitch": -n["pitch"]} for n in raw if n["hand"] == "L"], min_gap=0.2)
         bass = [{**n, "pitch": -n["pitch"], "hand": "L"} for n in bass]
-        levels["full"] = M.quantise(full, bmap, 0.25)
-        levels["easy"] = M.quantise(mel, bmap, 0.5, monophonic=True)
-        # medium: melody + one bass note per beat (the first one)
-        med_bass = []
-        last_beat = -1
-        for n in M.quantise(bass, bmap, 1.0, monophonic=True):
+        coarse = 4 if meter.kind == "compound" else 6
+        levels["full"] = full
+        levels["easy"] = R.quantise_notes(mel, bmap, meter, period, max_level=coarse, mono=True)
+        med_bass, last_beat = [], -1
+        for n in R.quantise_notes(bass, bmap, meter, period, max_level=12, mono=True):
             if n["beat"] != last_beat:
                 med_bass.append(n)
                 last_beat = n["beat"]
         levels["medium"] = levels["easy"] + [{**n} for n in med_bass]
-        accent_src = [n for n in full if n["hand"] == "L"] or full
-        acc = np.zeros(n_beats)
-        for n in accent_src:
-            i = int(round(bmap.to_beat(n["start"])))
-            if 0 <= i < n_beats:
-                acc[i] += 1.0 + (60 - n["pitch"]) / 30
+        n_beats = len(beats)
+        chords_per_beat = [None] * n_beats
         all_for_key = full
     else:
         progress(0.42, "Finding the melody in the singing")
@@ -248,25 +250,34 @@ def process(src: Path, workdir: Path, kind: str = "auto", title: str = "Untitled
             raise ValueError("I couldn't find a sung melody. If it's piano music, choose \"Piano playing\" and try again.")
         mel = M.fit_octave(mel)
         mel = [{**n, "hand": "R"} for n in mel]
-        progress(0.58, "Working out the chords")
+        progress(0.55, "Working out the rhythm")
         acc22 = librosa.resample(accomp.astype(np.float32), orig_sr=sr, target_sr=22050)
+        env = librosa.onset.onset_strength(y=acc22, sr=22050)
+        env_low = librosa.onset.onset_strength(y=acc22, sr=22050, fmax=200, n_mels=32)
+        pk = librosa.util.peak_pick(env, pre_max=3, post_max=3, pre_avg=5, post_avg=5, delta=0.25 * float(env.std()), wait=3)
+        et = librosa.frames_to_time(pk, sr=22050)
+        ew = env[pk] / (env.max() + 1e-9)
+        lw = env_low[np.minimum(pk, len(env_low) - 1)] / (env_low.max() + 1e-9)
+        mt = np.array([n["start"] for n in mel])
+        times = np.concatenate([et, mt])
+        w = np.concatenate([ew, np.full(len(mt), 0.5)])
+        low = np.concatenate([lw, np.full(len(mt), 0.1)])
+        beats, meter, bpm = R.find_meter(tracked, duration, times, w, low, four_bias=0.3, log=_log)
+        bmap = M.BeatMap(beats)
+        period = 60.0 / bpm
+        n_beats = len(beats)
+        phase = R.downbeat_phase(times, low, beats, meter.bpb)
+        progress(0.62, "Working out the chords")
         key_hint = M.detect_key(mel)
         chords_per_beat = M.detect_chords(acc22, 22050, bmap, n_beats, key=key_hint,
                                           mel_chroma=M.melody_chroma(mel, bmap, n_beats))
         progress(0.80, "Arranging it like a pianist would")
-        levels["easy"] = M.quantise(mel, bmap, 0.5, monophonic=True)
-        mel_full = M.quantise(mel, bmap, 0.25, monophonic=True)
-        # accent from chord changes + low-end hits in the band
-        acc = np.zeros(n_beats)
-        for i in range(1, n_beats):
-            if chords_per_beat[i] != chords_per_beat[i - 1] and chords_per_beat[i] is not None:
-                acc[i] += 2.0
-        low = librosa.onset.onset_strength(y=acc22, sr=22050, fmax=200, n_mels=32)
-        lt = librosa.times_like(low, sr=22050)
-        acc += _accent(lt, low / (low.max() + 1e-9), bmap, n_beats) * 0.5
+        coarse = 4 if meter.kind == "compound" else 6
+        levels["easy"] = R.quantise_notes(mel, bmap, meter, period, max_level=coarse, mono=True, sung=True)
+        mel_full = R.quantise_notes(mel, bmap, meter, period, mono=True, sung=True)
         all_for_key = mel
 
-    bpb, phase = M.choose_meter_and_phase(acc)
+    bpb = meter.bpb
     tonic, mode = M.detect_key(all_for_key)
     flats = M.uses_flats(tonic, mode)
 
@@ -305,7 +316,7 @@ def process(src: Path, workdir: Path, kind: str = "auto", title: str = "Untitled
             n["start"] = float(bmap.to_time(n["beat"]))
             n["end"] = float(bmap.to_time(n["beat"] + n["dur"]))
         levels["medium"] = levels["easy"] + med_lh
-        full = M.pianist_arrangement(mel_full, segs, int(bpb), bpm)
+        full = M.pianist_arrangement(mel_full, segs, int(bpb), bpm, meter.kind)
         for n in full:
             n["start"] = float(bmap.to_time(n["beat"]))
             n["end"] = float(bmap.to_time(n["beat"] + n["dur"]))
@@ -326,6 +337,8 @@ def process(src: Path, workdir: Path, kind: str = "auto", title: str = "Untitled
         "duration": duration,
         "bpm": round(bpm, 1),
         "beatsPerBar": int(bpb),
+        "meter": meter.as_dict(),
+        "pickup": N.pickup_beats(levels["full"], origin, bpb),
         "origin": origin,
         "beats": [round(float(b), 4) for b in beats],
         "key": {"tonic": int(tonic), "mode": mode, "name": M.key_name(tonic, mode), "flats": bool(flats),
@@ -351,5 +364,6 @@ def render_files(result: dict, level: str, shift: int, letters: bool, kind: str)
     fifths = M.key_fifths(tonic, mode)
     chords = [(c["beat"], M.chord_label((c["root"] + shift) % 12, c["quality"], flats)) for c in result["chords"]] if level != "full" or result["kind"] == "song" else []
     if kind == "xml":
-        return N.musicxml(result["title"], notes, chords, result["origin"], result["beatsPerBar"], result["bpm"], fifths, flats, letters)
+        return N.musicxml(result["title"], notes, chords, result["origin"], result["beatsPerBar"], result["bpm"], fifths, flats, letters,
+                          meter=result.get("meter"))
     raise ValueError(kind)

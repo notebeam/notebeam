@@ -298,7 +298,8 @@ function openResult(st) {
   show("play");
   $("#songTitle").textContent = R.title; $("#songTitle").title = R.title;
   document.title = `${R.title} · Notebeam`;
-  $("#bpmChip").innerHTML = `<b>${Math.round(R.bpm)}</b> bpm · ${R.beatsPerBar}/4`;
+  const mt = R.meter || { num: R.beatsPerBar, den: 4 };
+  $("#bpmChip").innerHTML = `<b>${Math.round(R.bpm)}</b> bpm · ${mt.num}/${mt.den}`;
   songColour(st.id);
   S.level = "full"; S.keyAuto = true; // one version of the notes: the full song (kids found Easy/Medium/Full confusing) S.hands = { L: true, R: true }; S.loop = null; S.loopArm = null;
   applyAutoKey();
@@ -854,7 +855,9 @@ $("#letterNames").onchange = () => { localStorage.setItem("nb_letters", $("#lett
 let lastSheetWN = -1;
 function syncSheet(t) {
   if (!osmd || sheetBusy) return;
-  const R = S.result; const wn = (timeToBeat(t) - R.origin) / 4; // whole notes from bar 1
+  // whole notes from the first written note's bar (a pickup bar starts the sheet part-way into a bar)
+  const R = S.result; const ql = (R.meter && R.meter.beatQl) || 1;
+  const wn = (timeToBeat(t) - R.origin - (R.pickup || 0)) * ql / 4;
   if (Math.abs(wn - lastSheetWN) < 0.01) return;
   const c = osmd.cursor; const it = () => c.Iterator.currentTimeStamp.RealValue;
   if (wn < lastSheetWN - 0.001 || wn - lastSheetWN > 8) { c.reset(); }

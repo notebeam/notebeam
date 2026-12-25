@@ -19,11 +19,13 @@ start_tunnel() {
   cloudflared tunnel --no-autoupdate --metrics 127.0.0.1:20241 --url http://127.0.0.1:8765 > logs-tunnel.txt 2>&1 &
   URL=""
   for i in {1..60}; do
-    URL=$(grep -oE "https://[a-z0-9-]+\.trycloudflare\.com" logs-tunnel.txt | head -1)
+    # -a: the log can hold stray binary bytes, and plain grep then prints "Binary file ... matches"
+    URL=$(grep -aoE "https://[a-z0-9-]+\.trycloudflare\.com" logs-tunnel.txt | head -1)
     [ -n "$URL" ] && break; sleep 1
   done
   for i in {1..40}; do curl -sf http://127.0.0.1:20241/ready >/dev/null && break; sleep 3; done
   echo "$URL" > public-url.txt
+  [[ "$URL" =~ '^https://[a-z0-9-]+\.trycloudflare\.com$' ]] || URL=""
   if [ -n "$URL" ] && [ "$(cat $LINK/url.txt 2>/dev/null)" != "$URL" ]; then
     echo "$URL" > $LINK/url.txt
     (cd $LINK && git commit -qam "update link" && git push -q) && echo "$(date) link -> $URL" || echo "$(date) could not update link"

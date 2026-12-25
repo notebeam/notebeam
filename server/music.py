@@ -392,20 +392,24 @@ def quantise(notes, bmap: BeatMap, grid: float, monophonic=False):
     return out
 
 
-def pianist_arrangement(mel, segs, bpb: int, bpm: float):
+def pianist_arrangement(mel, segs, bpb: int, bpm: float, kind: str = "simple"):
     """A cover the way pop/film pianists play it: the sung tune in the right hand with a harmony note
     under long notes, and a rolling left hand per chord (low root, then fifth + octave, then the tenth).
     mel: quantised melody (beat/dur/pitch). segs: (start_beat, end_beat, (root, quality)) broken at bar lines.
     Returns notes with beat/dur/pitch/hand/vel (times are added by the caller)."""
     out = []
     step = 0.5 if bpm < 72 else 1.0  # slow songs roll in eighths
+    if kind == "compound":
+        step = 1 / 3  # 6/8 and 12/8: the left hand rolls in eighths, three to a beat
     for s, e, (root, q) in segs:
         third = 3 if q == "m" else 4
         r = 40 + (root - 40) % 12  # low root between E2 and D#3
         pattern = [[r], [r + 7, r + 12], [r + 12 + third], [r + 7, r + 12]]
         if bpb == 3:
             pattern = [[r], [r + 7, r + 12], [r + 12 + third]]
-        if e - s <= 2 * step + 1e-6:
+        if kind == "compound":
+            pattern = [[r], [r + 7], [r + 12], [r + 12 + third], [r + 12], [r + 7]]
+        elif e - s <= 2 * step + 1e-6:
             pattern = [[r], [r + 7, r + 12]]
         i, t = 0, s
         while t < e - 1e-6:

@@ -358,14 +358,14 @@ def get_midi(jid: str, level: str = "full", shift: int = 0):
     shift = max(-12, min(12, shift))
     notes = [{"pitch": n["p"] + shift, "start": n["s"], "end": n["e"], "hand": n["h"], "vel": n["v"]} for n in res["levels"][level]]
     path = JOBS / jid / f"out_{level}_{shift}.mid"
-    N.midi_bytes(notes, res["bpm"], str(path))
+    N.midi_bytes(notes, res["bpm"] * (res.get("meter") or {}).get("beatQl", 1.0), str(path))
     return FileResponse(path, media_type="audio/midi", filename=f"{_safe_name(res['title'])} ({level}).mid")
 
 
 # ---------------------------------------------------------------- sheet music PDF
 # Made here (headless Chromium prints web/sheet-print.html), so phones just download an ordinary file:
 # no in-browser PDF building, which iPhone Safari and in-app browsers (Instagram, Snapchat…) often block.
-PDF_VER = 1
+PDF_VER = 2
 _pdf_lock = threading.Lock()
 _CHROME = Path.home() / "Library/Caches/ms-playwright/chromium_headless_shell-1217/chrome-headless-shell-mac-arm64/chrome-headless-shell"
 
