@@ -1242,4 +1242,4 @@ $("#fbForm").addEventListener("submit", async (e) => {
   setTimeout(() => fbDlg.close(), 1300);
 });
 
-window.__nb = { S, GAME, renderPiano }; // read-only peek for automated checks
+window.__nb = { S, GAME, renderPiano, get osmd() { return osmd; } }; // read-only peek for automated checks
